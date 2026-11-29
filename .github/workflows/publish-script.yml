@@ -1,0 +1,40 @@
+# After a push that changes the script: tell the mirror worker behind
+# app.gl-i.net, so it serves the new script at once. The worker fetches the
+# script from this repository itself, so the call needs no secret. It serves
+# one branch only (SCRIPT_REF in worker/wrangler.toml); pushes to other
+# branches are ignored here.
+name: Publish script
+
+on:
+  push:
+    paths: [update-adguardhome.sh]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-script
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tell the mirror about the new script
+        env:
+          MIRROR: https://app.gl-i.net/adguard-next
+        run: |
+          for try in 1 2 3 4 5 6; do
+            status=$(curl -fsS -m 60 -X POST "$MIRROR/refresh" || true)
+            ref=$(printf '%s' "$status" | jq -r '.script.ref // empty' 2>/dev/null || true)
+            commit=$(printf '%s' "$status" | jq -r '.script.commit // empty' 2>/dev/null || true)
+            if [ -n "$ref" ] && [ "$ref" != "$GITHUB_REF_NAME" ]; then
+              echo "The mirror serves the branch $ref, not $GITHUB_REF_NAME. Nothing to do."
+              exit 0
+            fi
+            echo "try $try: serves commit ${commit:-none}"
+            [ "$commit" = "$GITHUB_SHA" ] && exit 0
+            sleep 30
+          done
+          echo "::warning::The mirror does not serve $GITHUB_SHA. A newer push may have overtaken this one; otherwise see $MIRROR/status"

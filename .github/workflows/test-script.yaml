@@ -7,12 +7,14 @@ on:
       - 'update-adguardhome.sh'
       - 'tests/**'
       - '.github/workflows/test-script.yaml'
+      - 'worker/**'
   pull_request:
     branches: [ main ]
     paths:
       - 'update-adguardhome.sh'
       - 'tests/**'
       - '.github/workflows/test-script.yaml'
+      - 'worker/**'
 
 permissions:
   contents: read
@@ -162,3 +164,15 @@ jobs:
             --tmpfs /flash:size=1m \
             -e FLASH_DIR=/flash \
             -w /src alpine:3.20 sh tests/test-self-update.sh update-adguardhome.sh
+
+  worker-tests:
+    name: Mirror Worker Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run worker tests
+        # R2 and GitHub are stand-ins in memory, no network and no Cloudflare
+        # account are needed. The runner's own Node.js is enough.
+        run: node worker/test/run.mjs

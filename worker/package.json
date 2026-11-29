@@ -1,0 +1,9 @@
+{
+  "name": "glinet-adguard-mirror",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/run.mjs",
+    "deploy": "wrangler deploy"
+  }
+}

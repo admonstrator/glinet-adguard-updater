@@ -1,0 +1,29 @@
+# Mirror of the update script and the release files. See README.md in this folder.
+name = "glinet-adguard-mirror"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+preview_urls = false
+
+# Test phase: only /adguard-next goes to the worker, /adguard stays as it is.
+# To switch over, replace the pattern with "app.gl-i.net/adguard*" (it covers
+# /adguard, /adguard-update and /adguard-next) and set SCRIPT_REF to "main".
+routes = [
+  { pattern = "app.gl-i.net/adguard-next*", zone_name = "gl-i.net" },
+]
+
+# Catches up with GitHub once an hour, in case a workflow's call got lost
+[triggers]
+crons = ["17 * * * *"]
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "glinet-adguard"
+
+[vars]
+# The branch whose update-adguardhome.sh is served
+SCRIPT_REF = "feature/worker-mirror"
+
+# No request logs: routers would show up there with their IP addresses
+[observability]
+enabled = false
