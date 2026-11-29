@@ -48,12 +48,12 @@ ok(r.headers.get('content-type') === 'application/octet-stream' && r.headers.get
 
 ok((await (await call('/adguard/releases/prerelease/version.txt')).text()) === 'v1.1.0-b.1\n', 'prerelease version.txt');
 ok((await (await call('/adguard/releases/v0.107.80/checksums.txt')).text()).includes('linux_arm64'), 'a file of a fixed tag');
-ok((await (await call('/adguard-next/releases/latest/version.txt')).text()) === 'v1.0.0\n', '/adguard-next works the same');
+ok((await (await call('/adguard-updater/releases/latest/version.txt')).text()) === 'v1.0.0\n', '/adguard-updater works the same');
 
 r = await call('/adguard');
 ok(r.status === 200 && (await r.text()).includes('SCRIPT_VERSION="main"'), '/adguard serves the script of main');
 ok((await (await call('/adguard-update')).text()).includes('"main"'), '/adguard-update (older scripts) serves the script');
-ok((await (await call('/adguard-next', 'GET', { SCRIPT_REF: 'feature/x' })).text()).includes('"feature"'), 'SCRIPT_REF picks the branch');
+ok((await (await call('/adguard-updater', 'GET', { SCRIPT_REF: 'feature/x' })).text()).includes('"feature"'), 'SCRIPT_REF picks the branch');
 
 r = await call('/adguard/releases/latest/AdGuardHome-linux_nope');
 ok(r.status === 404, 'a file GitHub does not have: 404, so the download fails');

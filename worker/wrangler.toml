@@ -5,11 +5,11 @@ compatibility_date = "2026-11-01"
 workers_dev = false
 preview_urls = false
 
-# Test phase: only /adguard-next goes to the worker, /adguard stays as it is.
+# Test phase: only /adguard-updater goes to the worker, /adguard stays as it is.
 # To switch over, replace the pattern with "app.gl-i.net/adguard*" (it covers
-# /adguard, /adguard-update and /adguard-next) and set SCRIPT_REF to "main".
+# /adguard, /adguard-update and /adguard-updater) and set SCRIPT_REF to "main".
 routes = [
-  { pattern = "app.gl-i.net/adguard-next*", zone_name = "gl-i.net" },
+  { pattern = "app.gl-i.net/adguard-updater*", zone_name = "gl-i.net" },
 ]
 
 [vars]

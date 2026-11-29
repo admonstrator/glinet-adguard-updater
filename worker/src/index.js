@@ -9,7 +9,7 @@
 // asked for. Only files of this repository's releases are passed on, so the
 // worker cannot be used as an open proxy.
 //
-// Addresses, under /adguard (and /adguard-next, the address used for testing):
+// Addresses, under /adguard (and /adguard-updater, the address used for testing):
 //   GET /adguard, /adguard-update       the script (-update: what older scripts ask for)
 //   GET /adguard/releases/<tag>/<name>  a release file; <tag> may be "latest"
 
@@ -54,7 +54,7 @@ async function pass(request, url, contentType) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const m = url.pathname.match(/^\/adguard(?:-next)?(-update)?(\/.*)?$/);
+    const m = url.pathname.match(/^\/adguard(?:-updater)?(-update)?(\/.*)?$/);
     // Anything else on the route belongs to the origin server
     if (!m) return fetch(request);
     if (request.method !== 'GET' && request.method !== 'HEAD') return text('method not allowed\n', 405);

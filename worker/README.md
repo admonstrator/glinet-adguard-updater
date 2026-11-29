@@ -19,7 +19,7 @@ release files of this repository (`AdGuardHome-linux_*`, `checksums.txt`,
 | `/adguard/releases/prerelease/<file>` | a file of the testing build |
 | `/adguard/releases/<tag>/<file>` | a file of any other release |
 
-Everything also answers under `/adguard-next`, the address of the test phase. A file
+Everything also answers under `/adguard-updater`, the address of the test phase. A file
 GitHub does not have answers 404, an error at GitHub 502. Other addresses on the route
 (`/adguard-something`) go on to the origin server.
 
@@ -41,7 +41,7 @@ npm test
 On a router:
 
 ```bash
-wget -q https://app.gl-i.net/adguard-next -O update-adguardhome.sh && AGH_PROXY=https://app.gl-i.net/adguard-next sh update-adguardhome.sh
+wget -q https://app.gl-i.net/adguard-updater -O update-adguardhome.sh && AGH_PROXY=https://app.gl-i.net/adguard-updater sh update-adguardhome.sh
 ```
 
 ## Switch over
@@ -52,5 +52,5 @@ wget -q https://app.gl-i.net/adguard-next -O update-adguardhome.sh && AGH_PROXY=
    If it still answers `301`, look for a Redirect Rule for `/adguard` in the Cloudflare
    dashboard (Rules, Redirect Rules): those run before workers and must go.
 
-To go back, set the pattern to `app.gl-i.net/adguard-next*` again and deploy. The
+To go back, set the pattern to `app.gl-i.net/adguard-updater*` again and deploy. The
 origin server then answers `/adguard` as before.
