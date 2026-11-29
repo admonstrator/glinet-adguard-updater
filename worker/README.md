@@ -44,13 +44,21 @@ On a router:
 wget -q https://app.gl-i.net/adguard-updater -O update-adguardhome.sh && AGH_PROXY=https://app.gl-i.net/adguard-updater sh update-adguardhome.sh
 ```
 
-## Switch over
+## Test a branch
 
-1. In `wrangler.toml`: set the route pattern to `app.gl-i.net/adguard*` and
-   `SCRIPT_REF` to `main`, then `npx wrangler deploy`.
-2. Check: `curl -sI https://app.gl-i.net/adguard` answers `200`, not `301`.
-   If it still answers `301`, look for a Redirect Rule for `/adguard` in the Cloudflare
-   dashboard (Rules, Redirect Rules): those run before workers and must go.
+To try a script from a branch before it is merged, deploy with only the test address
+and that branch:
 
-To go back, set the pattern to `app.gl-i.net/adguard-updater*` again and deploy. The
-origin server then answers `/adguard` as before.
+```toml
+routes = [{ pattern = "app.gl-i.net/adguard-updater*", zone_name = "gl-i.net" }]
+SCRIPT_REF = "my-branch"
+```
+
+`/adguard` is then answered by the origin server again, as before the proxy. Deploy
+from `main` afterwards to put the proxy back on `/adguard`.
+
+## If /adguard still redirects
+
+`curl -sI https://app.gl-i.net/adguard` must answer `200`. If it answers `301`, look for
+a Redirect Rule for `/adguard` in the Cloudflare dashboard (Rules, Redirect Rules):
+those run before workers and must go.
