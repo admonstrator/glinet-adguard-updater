@@ -167,21 +167,3 @@ jobs:
 
             * Fetching a binary from upstream
             * Compressing the binary with UPX
-      - name: Tell the mirror about the new release
-        if: github.ref == 'refs/tags/${{ env.TAG }}'
-        # The worker behind app.gl-i.net copies the release from GitHub itself; this
-        # call only says that there is something new, so it needs no secret. It never
-        # fails the build: the worker also catches up once an hour on its own.
-        env:
-          MIRROR: https://app.gl-i.net/adguard-next
-          EXPECTED: ${{ env.TAG }}
-        run: |
-          for try in 1 2 3 4 5 6 7 8 9 10; do
-            status=$(curl -fsS -m 60 -X POST "$MIRROR/refresh" || true)
-            served=$(printf '%s' "$status" | jq -r '.latest // empty' 2>/dev/null || true)
-            pending=$(printf '%s' "$status" | jq -r '.pending | length' 2>/dev/null || echo 1)
-            echo "try $try: serves ${served:-nothing}, pending: $pending"
-            [ "$served" = "$EXPECTED" ] && [ "$pending" = 0 ] && exit 0
-            sleep 30
-          done
-          echo "::warning::The mirror does not serve $EXPECTED yet. It catches up within an hour; see $MIRROR/status"

@@ -1,5 +1,5 @@
-# Mirror of the update script and the release files. See README.md in this folder.
-name = "glinet-adguard-mirror"
+# Proxy for the update script and the release files. See README.md in this folder.
+name = "glinet-adguard-proxy"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = false
@@ -11,14 +11,6 @@ preview_urls = false
 routes = [
   { pattern = "app.gl-i.net/adguard-next*", zone_name = "gl-i.net" },
 ]
-
-# Catches up with GitHub once an hour, in case a workflow's call got lost
-[triggers]
-crons = ["17 * * * *"]
-
-[[r2_buckets]]
-binding = "BUCKET"
-bucket_name = "glinet-adguard"
 
 [vars]
 # The branch whose update-adguardhome.sh is served

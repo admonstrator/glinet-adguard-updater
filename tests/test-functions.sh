@@ -33,7 +33,7 @@ extract() {
 
 constants() {
     # Pull the plain constants out of the script so the tests use the real values
-    sed -n '/^AGH_MIRROR=/p;/^AGH_REPO=/p;/^AGH_STABLE_URL=/p;/^AGH_TESTING_URL=/p;/^AGH_STABLE_GITHUB_URL=/p;/^AGH_TESTING_GITHUB_URL=/p;/^SHOW_LOG=/p;/^RED=/p;/^GREEN=/p;/^YELLOW=/p;/^INFO=/p' "$SCRIPT"
+    sed -n '/^AGH_PROXY=/p;/^AGH_REPO=/p;/^AGH_STABLE_URL=/p;/^AGH_TESTING_URL=/p;/^AGH_STABLE_GITHUB_URL=/p;/^AGH_TESTING_GITHUB_URL=/p;/^SHOW_LOG=/p;/^RED=/p;/^GREEN=/p;/^YELLOW=/p;/^INFO=/p' "$SCRIPT"
 }
 
 eval "$(constants)"
@@ -187,10 +187,10 @@ fi
 unset -f uname
 
 # --------------------------------------------------------- use_github_fallback
-# The mirror is the default, GitHub the fallback, and the switch happens once
+# The proxy is the default, GitHub the fallback, and the switch happens once
 case "$AGH_STABLE_URL" in
-https://app.gl-i.net/adguard/*) pass "channels: the stable channel points at the mirror" ;;
-*) fail "channels: the stable channel does not point at the mirror: $AGH_STABLE_URL" ;;
+https://app.gl-i.net/adguard/*) pass "channels: the stable channel points at the proxy" ;;
+*) fail "channels: the stable channel does not point at the proxy: $AGH_STABLE_URL" ;;
 esac
 AGH_TINY_URL="$AGH_STABLE_URL"
 AGH_TINY_FALLBACK="$AGH_STABLE_GITHUB_URL"
@@ -238,7 +238,7 @@ else
     fi
 
     # ------------------------------------------------- download_and_verify
-    # Against GitHub, the fallback: the mirror is not reachable from every CI run
+    # Against GitHub, the fallback: the proxy is not reachable from every CI run
     TEMP_CHECKSUMS="$WORK/checksums.download"
     if download_and_verify "$AGH_STABLE_GITHUB_URL" "AdGuardHome-linux_arm64" "$WORK/download"; then
         if [ -s "$WORK/download" ]; then

@@ -10,12 +10,13 @@
 # Author: Admon
 SCRIPT_VERSION="2026.11.29.01"
 SCRIPT_NAME="update-adguardhome.sh"
-# The mirror (a Cloudflare Worker, see worker/) serves this script and the
-# release files without a redirect to GitHub. github.com answers with header
-# lines longer than 4 KB, and uclient-fetch (wget) on OpenWrt stalls on those.
-# GitHub stays the fallback when the mirror does not answer.
-AGH_MIRROR="${AGH_MIRROR:-https://app.gl-i.net/adguard}"
-UPDATE_URL="$AGH_MIRROR"
+# The proxy (a Cloudflare Worker, see worker/) passes this script and the
+# release files on without GitHub's headers. github.com answers release
+# downloads with a content-security-policy header longer than 4 KB, and
+# uclient-fetch (wget) on OpenWrt stalls on that. GitHub stays the fallback
+# when the proxy does not answer.
+AGH_PROXY="${AGH_PROXY:-https://app.gl-i.net/adguard}"
+UPDATE_URL="$AGH_PROXY"
 UPDATE_FALLBACK_URL="https://raw.githubusercontent.com/Admonstrator/glinet-adguard-updater/main/update-adguardhome.sh"
 #
 # Usage: ./update-adguardhome.sh [--ignore-free-space] [--select-release] [--testing]
@@ -77,8 +78,8 @@ CPUINFO_FILE="${CPUINFO_FILE:-/proc/cpuinfo}"
 # The stable channel resolves to the newest GitHub release. GitHub excludes
 # prereleases from /releases/latest, so the testing builds are invisible here.
 AGH_REPO="Admonstrator/glinet-adguard-updater"
-AGH_STABLE_URL="$AGH_MIRROR/releases/latest"
-AGH_TESTING_URL="$AGH_MIRROR/releases/prerelease"
+AGH_STABLE_URL="$AGH_PROXY/releases/latest"
+AGH_TESTING_URL="$AGH_PROXY/releases/prerelease"
 AGH_STABLE_GITHUB_URL="https://github.com/$AGH_REPO/releases/latest/download"
 AGH_TESTING_GITHUB_URL="https://github.com/$AGH_REPO/releases/download/prerelease"
 # The active channel and its GitHub fallback. --testing and --select-release
@@ -274,11 +275,11 @@ fetch_version() {
 }
 
 use_github_fallback() {
-    # Switches the active channel from the mirror to GitHub, once. Returns 1
+    # Switches the active channel from the proxy to GitHub, once. Returns 1
     # when there is nothing left to fall back to.
     [ -n "$AGH_TINY_FALLBACK" ] || return 1
     [ "$AGH_TINY_FALLBACK" != "$AGH_TINY_URL" ] || return 1
-    log "WARNING" "The download from the mirror failed, trying GitHub directly."
+    log "WARNING" "The download through the proxy failed, trying GitHub directly."
     AGH_TINY_URL="$AGH_TINY_FALLBACK"
     AGH_TINY_FALLBACK=""
     return 0
@@ -482,7 +483,7 @@ download_agh() {
     if download_and_verify "$AGH_TINY_URL" "$AGH_ARCH" "$TEMP_FILE"; then
         :
     elif use_github_fallback && download_and_verify "$AGH_TINY_URL" "$AGH_ARCH" "$TEMP_FILE"; then
-        # GitHub may already have a newer build than the mirror had
+        # version.txt again from GitHub, so it belongs to the binary
         github_version=$(fetch_version)
         [ -n "$github_version" ] && AGH_VERSION_NEW="$github_version"
     else
@@ -985,18 +986,12 @@ choose_release_label() {
     # Only plain vX.Y.Z tags: this filters out the rolling "prerelease" tag and
     # every beta tag (vX.Y.Z-b.N), so a testing build can never be installed by
     # accident through this menu.
-    # The mirror lists the releases it holds, one tag per line. The GitHub API
-    # is the fallback; it allows only 60 calls per hour and IP address.
+    # api.github.com answers with short headers, so it needs no proxy
     available_labels=$(
-        http_get "$AGH_MIRROR/releases.txt" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$'
+        http_get "https://api.github.com/repos/$AGH_REPO/releases?per_page=30" \
+        | grep -o '"tag_name": "[^"]*"' | cut -d'"' -f4 \
+        | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$'
     )
-    if [ -z "$available_labels" ]; then
-        available_labels=$(
-            http_get "https://api.github.com/repos/$AGH_REPO/releases?per_page=30" \
-            | grep -o '"tag_name": "[^"]*"' | cut -d'"' -f4 \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$'
-        )
-    fi
     if [ -z "$available_labels" ]; then
         log "ERROR" "Could not retrieve release labels. Please check your internet connection."
         exit 1
@@ -1023,7 +1018,7 @@ choose_release_label() {
     fi
 
     log "INFO" "You selected release label: $selected_label"
-    AGH_TINY_URL="$AGH_MIRROR/releases/$selected_label"
+    AGH_TINY_URL="$AGH_PROXY/releases/$selected_label"
     AGH_TINY_FALLBACK="https://github.com/$AGH_REPO/releases/download/$selected_label"
     CHANNEL_NAME="$selected_label"
     log "WARNING" "Downgrading is not officially supported by AdGuard Home!"

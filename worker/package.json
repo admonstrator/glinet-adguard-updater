@@ -1,5 +1,5 @@
 {
-  "name": "glinet-adguard-mirror",
+  "name": "glinet-adguard-proxy",
   "private": true,
   "type": "module",
   "scripts": {
