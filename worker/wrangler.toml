@@ -1,0 +1,21 @@
+# Proxy for the update script and the release files. See README.md in this folder.
+name = "glinet-adguard-proxy"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+preview_urls = false
+
+# Covers /adguard (the one-liner), /adguard-update (the self-update of older
+# scripts) and /adguard-updater (the address of the test phase). Other paths
+# that start with /adguard go on to the origin server.
+routes = [
+  { pattern = "app.gl-i.net/adguard*", zone_name = "gl-i.net" },
+]
+
+[vars]
+# The branch whose update-adguardhome.sh is served
+SCRIPT_REF = "main"
+
+# No request logs: routers would show up there with their IP addresses
+[observability]
+enabled = false

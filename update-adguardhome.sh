@@ -8,9 +8,16 @@
 # Description: This script updates AdGuardHome to the latest version.
 # Thread: https://forum.gl-inet.com/t/how-to-update-adguard-home-testing/39398
 # Author: Admon
-SCRIPT_VERSION="2026.11.22.01"
+SCRIPT_VERSION="2026.11.29.01"
 SCRIPT_NAME="update-adguardhome.sh"
-UPDATE_URL="https://app.gl-i.net/adguard-update"
+# The proxy (a Cloudflare Worker, see worker/) passes this script and the
+# release files on without GitHub's headers. github.com answers release
+# downloads with a content-security-policy header longer than 4 KB, and
+# uclient-fetch (wget) on OpenWrt stalls on that. GitHub stays the fallback
+# when the proxy does not answer.
+AGH_PROXY="${AGH_PROXY:-https://app.gl-i.net/adguard}"
+UPDATE_URL="$AGH_PROXY"
+UPDATE_FALLBACK_URL="https://raw.githubusercontent.com/Admonstrator/glinet-adguard-updater/main/update-adguardhome.sh"
 #
 # Usage: ./update-adguardhome.sh [--ignore-free-space] [--select-release] [--testing]
 #                                [--restore] [--force] [--force-upgrade] [--log] [--help]
@@ -71,10 +78,15 @@ CPUINFO_FILE="${CPUINFO_FILE:-/proc/cpuinfo}"
 # The stable channel resolves to the newest GitHub release. GitHub excludes
 # prereleases from /releases/latest, so the testing builds are invisible here.
 AGH_REPO="Admonstrator/glinet-adguard-updater"
-AGH_STABLE_URL="https://github.com/$AGH_REPO/releases/latest/download"
-AGH_TESTING_URL="https://github.com/$AGH_REPO/releases/download/prerelease"
-# The active channel. --testing and --select-release replace it.
+AGH_STABLE_URL="$AGH_PROXY/releases/latest"
+AGH_TESTING_URL="$AGH_PROXY/releases/prerelease"
+AGH_STABLE_GITHUB_URL="https://github.com/$AGH_REPO/releases/latest/download"
+AGH_TESTING_GITHUB_URL="https://github.com/$AGH_REPO/releases/download/prerelease"
+# The active channel and its GitHub fallback. --testing and --select-release
+# replace both; use_github_fallback switches to the fallback for the rest of
+# the run, so version.txt, checksums.txt and the binary come from one place.
 AGH_TINY_URL="$AGH_STABLE_URL"
+AGH_TINY_FALLBACK="$AGH_STABLE_GITHUB_URL"
 
 # Constants - Colors
 RED='\033[0;31m'
@@ -255,6 +267,24 @@ download_and_verify() {
     return 0
 }
 
+fetch_version() {
+    # Prints the version of the active channel, or nothing when the answer does
+    # not look like one (an error page, a captive portal)
+    http_get "$AGH_TINY_URL/version.txt" | tr -d '[:space:]' |
+        grep -E '^v[0-9][0-9A-Za-z.+-]{0,40}$'
+}
+
+use_github_fallback() {
+    # Switches the active channel from the proxy to GitHub, once. Returns 1
+    # when there is nothing left to fall back to.
+    [ -n "$AGH_TINY_FALLBACK" ] || return 1
+    [ "$AGH_TINY_FALLBACK" != "$AGH_TINY_URL" ] || return 1
+    log "WARNING" "The download through the proxy failed, trying GitHub directly."
+    AGH_TINY_URL="$AGH_TINY_FALLBACK"
+    AGH_TINY_FALLBACK=""
+    return 0
+}
+
 # ==============================================================================
 # System Checks & Pre-flight
 # ==============================================================================
@@ -404,7 +434,10 @@ backup() {
 
 get_target_version() {
     log "INFO" "Detecting the available AdGuard Home version ($CHANNEL_NAME) ..."
-    AGH_VERSION_NEW=$(http_get "$AGH_TINY_URL/version.txt" | tr -d '[:space:]')
+    AGH_VERSION_NEW=$(fetch_version)
+    if [ -z "$AGH_VERSION_NEW" ] && use_github_fallback; then
+        AGH_VERSION_NEW=$(fetch_version)
+    fi
     if [ -z "$AGH_VERSION_NEW" ]; then
         log "ERROR" "Could not get the AdGuard Home version of the $CHANNEL_NAME channel."
         log "ERROR" "Please check your internet connection."
@@ -445,8 +478,15 @@ warn_about_downgrade() {
 }
 
 download_agh() {
+    local github_version
     rm -f "$TEMP_FILE"
-    if ! download_and_verify "$AGH_TINY_URL" "$AGH_ARCH" "$TEMP_FILE"; then
+    if download_and_verify "$AGH_TINY_URL" "$AGH_ARCH" "$TEMP_FILE"; then
+        :
+    elif use_github_fallback && download_and_verify "$AGH_TINY_URL" "$AGH_ARCH" "$TEMP_FILE"; then
+        # version.txt again from GitHub, so it belongs to the binary
+        github_version=$(fetch_version)
+        [ -n "$github_version" ] && AGH_VERSION_NEW="$github_version"
+    else
         log "ERROR" "Could not download a verified AdGuard Home binary."
         log "ERROR" "Nothing has been changed on your router."
         log "ERROR" "Please report this issue on the GL.iNet forum."
@@ -946,6 +986,7 @@ choose_release_label() {
     # Only plain vX.Y.Z tags: this filters out the rolling "prerelease" tag and
     # every beta tag (vX.Y.Z-b.N), so a testing build can never be installed by
     # accident through this menu.
+    # api.github.com answers with short headers, so it needs no proxy
     available_labels=$(
         http_get "https://api.github.com/repos/$AGH_REPO/releases?per_page=30" \
         | grep -o '"tag_name": "[^"]*"' | cut -d'"' -f4 \
@@ -977,7 +1018,8 @@ choose_release_label() {
     fi
 
     log "INFO" "You selected release label: $selected_label"
-    AGH_TINY_URL="https://github.com/$AGH_REPO/releases/download/$selected_label"
+    AGH_TINY_URL="$AGH_PROXY/releases/$selected_label"
+    AGH_TINY_FALLBACK="https://github.com/$AGH_REPO/releases/download/$selected_label"
     CHANNEL_NAME="$selected_label"
     log "WARNING" "Downgrading is not officially supported by AdGuard Home!"
     log "WARNING" "You might need to delete the config folder after downgrading!"
@@ -989,6 +1031,7 @@ choose_release_label() {
 
 enable_testing_channel() {
     AGH_TINY_URL="$AGH_TESTING_URL"
+    AGH_TINY_FALLBACK="$AGH_TESTING_GITHUB_URL"
     CHANNEL_NAME="testing"
     log "WARNING" "TESTING CHANNEL: this installs an AdGuard Home prerelease."
     log "WARNING" "Beta software can take DNS down for your whole network."
@@ -1024,7 +1067,8 @@ invoke_update() {
     log "INFO" "Checking for script updates"
     # http_download only returns success for a complete transfer and removes
     # partial files, -s also catches an empty body
-    if ! http_download "$UPDATE_URL" "$new_script" || [ ! -s "$new_script" ]; then
+    if ! { http_download "$UPDATE_URL" "$new_script" && [ -s "$new_script" ]; } &&
+        ! { http_download "$UPDATE_FALLBACK_URL" "$new_script" && [ -s "$new_script" ]; }; then
         log "WARNING" "Could not check for script updates, continuing with $SCRIPT_VERSION."
         rm -f "$new_script"
         return 0

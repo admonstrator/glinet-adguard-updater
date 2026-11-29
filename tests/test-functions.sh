@@ -33,7 +33,7 @@ extract() {
 
 constants() {
     # Pull the plain constants out of the script so the tests use the real values
-    sed -n '/^AGH_REPO=/p;/^AGH_STABLE_URL=/p;/^AGH_TESTING_URL=/p;/^SHOW_LOG=/p;/^RED=/p;/^GREEN=/p;/^YELLOW=/p;/^INFO=/p' "$SCRIPT"
+    sed -n '/^AGH_PROXY=/p;/^AGH_REPO=/p;/^AGH_STABLE_URL=/p;/^AGH_TESTING_URL=/p;/^AGH_STABLE_GITHUB_URL=/p;/^AGH_TESTING_GITHUB_URL=/p;/^SHOW_LOG=/p;/^RED=/p;/^GREEN=/p;/^YELLOW=/p;/^INFO=/p' "$SCRIPT"
 }
 
 eval "$(constants)"
@@ -75,6 +75,8 @@ extract verify_sha256
 extract http_download
 extract http_get
 extract download_and_verify
+extract use_github_fallback
+extract fetch_version
 extract detect_platform
 
 # ------------------------------------------------------------------ is_testing
@@ -184,6 +186,36 @@ fi
 
 unset -f uname
 
+# --------------------------------------------------------- use_github_fallback
+# The proxy is the default, GitHub the fallback, and the switch happens once
+case "$AGH_STABLE_URL" in
+https://app.gl-i.net/adguard/*) pass "channels: the stable channel points at the proxy" ;;
+*) fail "channels: the stable channel does not point at the proxy: $AGH_STABLE_URL" ;;
+esac
+AGH_TINY_URL="$AGH_STABLE_URL"
+AGH_TINY_FALLBACK="$AGH_STABLE_GITHUB_URL"
+if use_github_fallback && [ "$AGH_TINY_URL" = "$AGH_STABLE_GITHUB_URL" ]; then
+    pass "use_github_fallback: switches the channel to GitHub"
+else
+    fail "use_github_fallback: did not switch: $AGH_TINY_URL"
+fi
+if use_github_fallback; then
+    fail "use_github_fallback: switched a second time"
+else
+    pass "use_github_fallback: switches only once"
+fi
+# fetch_version: only a version is taken, never an error page
+http_get() { printf '%s' "$FAKE_BODY"; }
+FAKE_BODY="v1.0.0
+"
+[ "$(fetch_version)" = "v1.0.0" ] && pass "fetch_version: reads a stable version" || fail "fetch_version: stable version not read"
+FAKE_BODY="v1.1.0-b.1"
+[ "$(fetch_version)" = "v1.1.0-b.1" ] && pass "fetch_version: reads a beta version" || fail "fetch_version: beta version not read"
+FAKE_BODY="<html><body>Captive portal</body></html>"
+[ -z "$(fetch_version)" ] && pass "fetch_version: an HTML page is not a version" || fail "fetch_version: took an HTML page as version"
+extract http_get
+AGH_TINY_URL="$AGH_STABLE_URL"
+
 # ------------------------------------------------------- release label filter
 # The --select-release menu must never offer a prerelease. This is the exact
 # pipeline from choose_release_label(), run against the live API.
@@ -206,8 +238,9 @@ else
     fi
 
     # ------------------------------------------------- download_and_verify
+    # Against GitHub, the fallback: the proxy is not reachable from every CI run
     TEMP_CHECKSUMS="$WORK/checksums.download"
-    if download_and_verify "$AGH_STABLE_URL" "AdGuardHome-linux_arm64" "$WORK/download"; then
+    if download_and_verify "$AGH_STABLE_GITHUB_URL" "AdGuardHome-linux_arm64" "$WORK/download"; then
         if [ -s "$WORK/download" ]; then
             pass "download_and_verify: downloads and verifies a real asset"
         else
@@ -217,7 +250,7 @@ else
         fail "download_and_verify: a real asset was rejected"
     fi
     # The regression that matters: a 404 must not be reported as success
-    if download_and_verify "$AGH_STABLE_URL" "AdGuardHome-linux_nope" "$WORK/download404"; then
+    if download_and_verify "$AGH_STABLE_GITHUB_URL" "AdGuardHome-linux_nope" "$WORK/download404"; then
         fail "download_and_verify: a 404 was reported as a successful download"
     else
         pass "download_and_verify: a 404 fails instead of storing an error page"
